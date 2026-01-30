@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recipe Finder</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #fafafa;
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            text-align: center;
+            padding: 30px;
+            background: #ff7043;
+            color: white;
+        }
+
+        .search-section {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px;
+        }
+
+        input[type="text"] {
+            padding: 10px;
+            width: 250px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #ff7043;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #ff5722;
+        }
+
+        .filter {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            padding: 20px;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .card img {
+            width: 100%;
+            border-radius: 10px;
+        }
+
+        .card h3 {
+            margin: 10px 0 5px;
+        }
+
+        .card a {
+            color: #ff7043;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>Recipe Finder</h1>
+        <p>Search recipes by ingredient and filter results</p>
+    </header>
+
+    <section class="search-section">
+        <input type="text" id="ingredientInput" placeholder="Enter an ingredient...">
+        
+        <label class="filter">
+            <input type="checkbox" id="noOvenFilter">
+            No Oven Needed
+        </label>
+
+        <button id="searchBtn">Search</button>
+    </section>
+
+    <section id="results" class="results"></section>
+
+    <script>
+        document.getElementById("searchBtn").addEventListener("click", searchRecipes);
+
+        async function searchRecipes() {
+            const ingredient = document.getElementById("ingredientInput").value.trim();
+            const noOven = document.getElementById("noOvenFilter").checked;
+            const resultsDiv = document.getElementById("results");
+
+            resultsDiv.innerHTML = "";
+
+            if (!ingredient) {
+                resultsDiv.innerHTML = "<p>Please enter an ingredient.</p>";
+                return;
+            }
+
+            const apiURL = `https://www.themealdb.com/api/json/v1/1/filter.php?i=${ingredient}`;
+
+            try {
+                const response = await fetch(apiURL);
+                const data = await response.json();
+
+                if (!data.meals) {
+                    resultsDiv.innerHTML = "<p>No recipes found.</p>";
+                    return;
+                }
+
+                let meals = data.meals;
+
+                // Apply "No Oven Needed" filter
+                if (noOven) {
+                    meals = await filterNoOven(meals);
+                }
+
+                if (meals.length === 0) {
+                    resultsDiv.innerHTML = "<p>No recipes match your filters.</p>";
+                    return;
+                }
+
+                meals.forEach(meal => {
+                    const card = document.createElement("div");
+                    card.classList.add("card");
+
+                    card.innerHTML = `
+                        <img src="${meal.strMealThumb}" alt="${meal.strMeal}">
+                        <h3>${meal.strMeal}</h3>
+                        <a href="https://www.themealdb.com/meal/${meal.idMeal}" target="_blank">View Recipe</a>
+                    `;
+
+                    resultsDiv.appendChild(card);
+                });
+
+            } catch (error) {
+                resultsDiv.innerHTML = "<p>Error fetching recipes.</p>";
+                console.error(error);
+            }
+        }
+
+        async function filterNoOven(meals) {
+            const filtered = [];
+
+            for (const meal of meals) {
+                const detailURL = `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${meal.idMeal}`;
+                const res = await fetch(detailURL);
+                const data = await res.json();
+                const instructions = data.meals[0].strInstructions.toLowerCase();
+
+                // Filter out recipes that mention oven or baking
+                if (!instructions.includes("oven") && !instructions.includes("bake")) {
+                    filtered.push(meal);
+                }
+            }
+
+            return filtered;
+        }
+    </script>
+</body>
+</html>
